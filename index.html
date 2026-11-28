@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Meu Dinheiro</title>
+<title>Cofrinho</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#fff;--card:rgba(255,255,255,.7);--grad:linear-gradient(135deg,#f1ecfd 0%,#fdeaf4 48%,#e6f0fe 100%);--sgrad:linear-gradient(180deg,#e6defc 0%,#f8deec 55%,#dbe8fd 100%);--ink:#17151f;--mut:#8a879a;--line:#e8e6ef;--pri:#8b7fe8;--pri2:#ece9fc;--lime:#d6f26b;--pink:#f7c6dd;--blue:#c3d6f7;--yel:#f6dd7a;--dark:#17151f;--onDark:#fff;--wrap:#ebe9f3;
@@ -70,12 +70,12 @@ aside{position:fixed;bottom:0;left:0;right:0;z-index:5;flex-direction:row;border
 </style>
 </head>
 <body>
-<div id="lg"><div class="card"><div class="logo" style="margin:0"><i></i>Meu Dinheiro</div><div class="sub" style="margin:0">Entre para ver só os seus gastos.</div>
+<div id="lg"><div class="card"><div class="logo" style="margin:0"><i></i>Cofrinho</div><div class="sub" style="margin:0">Entre para ver só os seus gastos.</div>
 <label>E-mail<input id="le" type="email" autocomplete="email"></label><label>Senha<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')auth('in')"></label>
 <button class="btn" onclick="auth('in')">Entrar</button><button class="btn g" onclick="auth('up')">Criar conta</button><div id="lm" style="color:var(--pri);font-weight:600"></div></div></div>
 <div class="app">
 <aside>
- <div class="logo"><i></i>Meu Dinheiro</div>
+ <div class="logo"><i></i>Cofrinho</div>
  <button class="nav on" data-t="dados" onclick="go('dados')">◔ Dados</button>
  <button class="nav" data-t="lanc" onclick="go('lanc')">＋ Lançamentos</button>
  <button class="nav" data-t="cal" onclick="go('cal')">▦ Calendário</button>
@@ -101,9 +101,15 @@ let S={items:[],limite:5000},cur,tab='dados',sel=null;
 const t0=new Date();cur=t0.getFullYear()+'-'+String(t0.getMonth()+1).padStart(2,'0');
 const SB_URL='https://vaikivsbeeuunwfrsftn.supabase.co',SB_KEY='sb_publishable_SrrMN1-9UxR3ZqYuuPWE1A_4ja7LUmx';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);let uid=null;
-function save(){if(!uid)return;sb.from('perfil').upsert({user_id:uid,limite:S.limite,goal:S.goal||'',extra:S.extra||{}}).then(()=>{})}
+S.cartoes=[{id:'c1',nome:'Cartão 1',limite:5000},{id:'c2',nome:'Cartão 2',limite:5000}];
+const cname=id=>(S.cartoes.find(c=>c.id===id)||{nome:'Cartão'}).nome;
+const ck=o=>S.cartoes.some(c=>c.id===o.e.cartao)?o.e.cartao:S.cartoes[0].id;
+function cardSet(id,k,v){const c=S.cartoes.find(x=>x.id===id);if(!c)return;c[k]=k==='limite'?(+v||0):(v.trim().slice(0,20)||c.nome);save();render()}
+function cardAdd(){S.cartoes.push({id:'c'+Date.now(),nome:'Cartão '+(S.cartoes.length+1),limite:0});save();render()}
+function cardDel(id){if(S.cartoes.length<2||S.items.some(e=>e.cartao===id))return;S.cartoes=S.cartoes.filter(c=>c.id!==id);save();render()}
+function save(){if(!uid)return;sb.from('perfil').upsert({user_id:uid,limite:S.limite,goal:S.goal||'',extra:{...(S.extra||{}),cartoes:S.cartoes}}).then(()=>{})}
 async function load(){const [a,b]=await Promise.all([sb.from('lancamentos').select('*').order('data'),sb.from('perfil').select('*').maybeSingle()]);
- S.items=(a.data||[]).map(r=>({...r,valor:+r.valor}));const p=b.data;if(p){S.limite=+p.limite;S.goal=p.goal;S.extra=p.extra||{}}
+ S.items=(a.data||[]).map(r=>({...r,valor:+r.valor}));const p=b.data;if(p){S.limite=+p.limite;S.goal=p.goal;S.extra=p.extra||{}}if(S.extra&&S.extra.cartoes&&S.extra.cartoes.length)S.cartoes=S.extra.cartoes;else S.cartoes[0].limite=S.limite;
  Object.keys(S.extra||{}).forEach(t=>(S.extra[t]||[]).forEach(c=>{if(CATS[t]&&!CATS[t].includes(c))CATS[t].push(c)}))}
 function msg(m){$('lm').textContent=m||''}
 async function auth(kind){const email=$('le').value.trim(),password=$('lp').value;if(!email||password.length<6){msg('Digite e-mail e senha (mínimo 6 caracteres).');return}
@@ -143,7 +149,8 @@ function dados(){
  const pays=Object.keys(PAG).map(k=>({k,v:sum(g.filter(o=>o.e.pag===k))}));
  const [y,m]=cur.split('-').map(Number),nd=dim(y,m),days=Array.from({length:nd},(_,i)=>sum(g.filter(o=>+o.data.slice(8)===i+1)));
  const cr=all().filter(o=>o.e.tipo==='gasto'&&o.e.pag==='credito');
- const fat=sum(cr.filter(o=>inM(o,cur))),usado=sum(cr.filter(o=>o.data.slice(0,7)>=cur)),disp=S.limite-usado;
+ const lim=S.cartoes.reduce((t,c)=>t+(+c.limite||0),0),fat=sum(cr.filter(o=>inM(o,cur))),usado=sum(cr.filter(o=>o.data.slice(0,7)>=cur)),disp=lim-usado;
+ const pc=S.cartoes.map(c=>{const x=cr.filter(o=>ck(o)===c.id),u=sum(x.filter(o=>o.data.slice(0,7)>=cur));return {c,f:sum(x.filter(o=>inM(o,cur))),u,d:(+c.limite||0)-u}});
  const invTot=sum(S.items.filter(e=>e.tipo==='invest').map(e=>({v:e.valor})));
  const invC=CATS.invest.map(c=>({n:c,v:S.items.filter(e=>e.tipo==='invest'&&e.cat===c).reduce((s,e)=>s+e.valor,0)})).filter(x=>x.v>0);
  return quote()+`<div class="grid g4">
@@ -156,12 +163,20 @@ function dados(){
  <div class="card"><h3>Gastos por forma de pagamento</h3><div class="pay">${pays.map(p=>`<div><div><span>${PAG[p.k]}</span><span>${R(p.v)}</span></div><div class="bar"><u style="width:${gas?p.v/gas*100:0}%"></u></div></div>`).join('')}</div></div></div>
  <div class="grid g21 mt">
  <div class="card"><h3>Gastos por dia</h3>${bars(days)}</div>
- <div class="card"><h3>Cartão de crédito</h3>
-  <div style="color:var(--mut)">Limite disponível</div><div style="font-size:24px;font-weight:800;margin:4px 0 8px">${R(disp)}</div>
-  <div class="bar"><u style="width:${Math.min(100,S.limite?usado/S.limite*100:0)}%"></u></div>
-  <div class="it" style="border:0"><span>Fatura do mês</span><b>${R(fat)}</b></div>
-  <div class="it"><span>Parcelas a pagar</span><b>${R(usado)}</b></div>
-  <label class="mt">Limite do cartão<input type="number" min="0" step="100" value="${S.limite}" onchange="S.limite=+this.value||0;save();render()"></label></div></div>
+ <div class="card"><h3>Todos os cartões</h3>
+  <div style="color:var(--mut)">Fatura total do mês</div><div style="font-size:24px;font-weight:800;margin:4px 0 8px">${R(fat)}</div>
+  <div class="it" style="border:0"><span>Limite disponível</span><b>${R(disp)}</b></div>
+  <div class="it"><span>Limite total</span><b>${R(lim)}</b></div>
+  <div class="it"><span>Parcelas a pagar</span><b>${R(usado)}</b></div></div></div>
+ <div class="card mt"><h3>Meus cartões</h3><div class="grid g2">${pc.map(p=>`<div class="card" style="background:var(--bg)">
+  <input value="${esc(p.c.nome)}" maxlength="20" aria-label="Nome do cartão" style="font-weight:700;margin-bottom:10px" onchange="cardSet('${p.c.id}','nome',this.value)">
+  <div style="color:var(--mut)">Disponível</div><div style="font-size:22px;font-weight:800;margin:2px 0 8px">${R(p.d)}</div>
+  <div class="bar"><u style="width:${Math.min(100,p.c.limite>0?p.u/p.c.limite*100:0)}%"></u></div>
+  <div class="it" style="border:0"><span>Fatura do mês</span><b>${R(p.f)}</b></div>
+  <div class="it"><span>Parcelas a pagar</span><b>${R(p.u)}</b></div>
+  <label class="mt">Limite<input type="number" min="0" step="100" value="${p.c.limite}" onchange="cardSet('${p.c.id}','limite',this.value)"></label>
+  ${S.cartoes.length>1&&!S.items.some(e=>e.cartao===p.c.id)?`<button class="lk" onclick="cardDel('${p.c.id}')">Remover cartão</button>`:''}</div>`).join('')}</div>
+  <button class="btn g mt" onclick="cardAdd()">＋ Adicionar cartão</button></div>
  <div class="card mt"><h3>Onde estão seus investimentos</h3>${invC.length?`<div class="row">${donut(invC,invTot)}<div class="leg">${invC.map((c,i)=>`<div><i style="background:${COL[i%8]}"></i>${c.n}<em>${R(c.v)}</em></div>`).join('')}</div></div>`:'<div class="empty">Nenhum investimento registrado. Adicione um em Lançamentos.</div>'}</div>`}
 function lanc(){
  const L=all().filter(o=>inM(o,cur)).sort((a,b)=>b.data.localeCompare(a.data));
@@ -174,8 +189,9 @@ function lanc(){
  <label>Valor (R$)<input id="fv" type="number" min="0" step="0.01" placeholder="0,00"></label>
  <label>Data<input id="fd" type="date" value="${today}"></label>
  <label id="fpar" style="display:none">Parcelas<input id="fq" type="number" min="1" max="48" value="1"></label>
+ <label id="fcar" style="display:none">Cartão<select id="fk"></select></label>
  <div><button id="sv" class="btn" onclick="add()">Salvar lançamento</button></div></div></div>
- <div class="card mt"><h3>${esc(mlabel(cur))}: ${L.length} lançamentos</h3>${L.length?`<div class="tw"><table><thead><tr><th>Nome</th><th>Categoria</th><th>Pagamento</th><th>Data</th><th>Valor</th><th></th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.e.nome)}</td><td><span class="pill">${esc(o.e.cat)}</span></td><td>${PAG[o.e.pag]}${o.n>1?` · ${o.i}/${o.n}x`:''}</td><td>${o.data.split('-').reverse().join('/')}</td><td class="${o.e.tipo==='receita'?'pos':'neg'}">${o.e.tipo==='receita'?'+':o.e.tipo==='gasto'?'−':''}${R(o.v)}${o.n>1?`<small style="color:var(--mut);font-weight:500"> de ${R(o.e.valor)}</small>`:''}</td><td><button class="x" title="Excluir" aria-label="Excluir" onclick="del('${o.e.id}')">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nada neste mês ainda. Preencha o formulário acima para começar.</div>'}</div>`}
+ <div class="card mt"><h3>${esc(mlabel(cur))}: ${L.length} lançamentos</h3>${L.length?`<div class="tw"><table><thead><tr><th>Nome</th><th>Categoria</th><th>Pagamento</th><th>Data</th><th>Valor</th><th></th></tr></thead><tbody>${L.map(o=>`<tr><td>${esc(o.e.nome)}</td><td><span class="pill">${esc(o.e.cat)}</span></td><td>${PAG[o.e.pag]}${o.e.pag==='credito'&&o.e.tipo==='gasto'?' · '+esc(cname(ck(o))):''}${o.n>1?` · ${o.i}/${o.n}x`:''}</td><td>${o.data.split('-').reverse().join('/')}</td><td class="${o.e.tipo==='receita'?'pos':'neg'}">${o.e.tipo==='receita'?'+':o.e.tipo==='gasto'?'−':''}${R(o.v)}${o.n>1?`<small style="color:var(--mut);font-weight:500"> de ${R(o.e.valor)}</small>`:''}</td><td><button class="x" title="Excluir" aria-label="Excluir" onclick="del('${o.e.id}')">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nada neste mês ainda. Preencha o formulário acima para começar.</div>'}</div>`}
 function fcat(v){const t=$('ft').value;if(!CATS[t].includes(v))v=CATS[t][0];$('fc').value=v;ddr();$('ncw').style.display='none'}
 function ddr(){const t=$('ft').value,v=$('fc').value,ex=(S.extra||{})[t]||[];$('fcb').textContent=v;$('ddl').innerHTML=CATS[t].map(c=>`<div class="ddi"><span data-c="${esc(c)}" onclick="ddp(this.dataset.c)">${esc(c)}</span>${ex.includes(c)?`<button type="button" class="x" title="Excluir categoria" aria-label="Excluir ${esc(c)}" data-c="${esc(c)}" onclick="dcat(this.dataset.c)">✕</button>`:''}</div>`).join('')+`<div class="ddi"><span onclick="ddn()" style="color:var(--pri)">＋ Nova categoria...</span></div>`}
 function ddt(){const l=$('ddl');l.style.display=l.style.display==='none'?'block':'none'}
@@ -183,10 +199,10 @@ function ddp(c){$('fc').value=c;$('fcb').textContent=c;$('ddl').style.display='n
 function ddn(){$('ddl').style.display='none';$('ncw').style.display='flex';$('nc').focus()}
 function dcat(c){const t=$('ft').value;S.extra[t]=(S.extra[t]||[]).filter(x=>x!==c);CATS[t]=CATS[t].filter(x=>x!==c);save();fcat($('fc').value);$('ddl').style.display='block'}
 document.addEventListener('click',e=>{if(!e.target.isConnected)return;if(!e.target.closest('.dd')){const l=$('ddl');if(l)l.style.display='none'}});
-function fpg(){$('fpar').style.display=($('ft').value==='gasto'&&$('fp').value==='credito')?'flex':'none'}
+function fpg(){const c=$('ft').value==='gasto'&&$('fp').value==='credito';$('fpar').style.display=c?'flex':'none';$('fcar').style.display=c?'flex':'none';const k=$('fk');if(c&&!k.options.length)k.innerHTML=S.cartoes.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}
 function add(){const nome=$('fn').value.trim(),valor=parseFloat($('fv').value),data=$('fd').value;
  if(!nome||!(valor>0)||!data){const b=$('sv');b.textContent='Preencha nome, valor e data';setTimeout(()=>{b.textContent='Salvar lançamento'},2500);return}
- const tipo=$('ft').value;const row={nome,tipo,cat:$('fc').value,pag:$('fp').value,valor,data,parc:tipo==='gasto'&&$('fp').value==='credito'?Math.max(1,+$('fq').value|0):1};
+ const tipo=$('ft').value;const row={nome,tipo,cat:$('fc').value,pag:$('fp').value,valor,data,parc:tipo==='gasto'&&$('fp').value==='credito'?Math.max(1,+$('fq').value|0):1,...(tipo==='gasto'&&$('fp').value==='credito'?{cartao:$('fk').value}:{})};
  sb.from('lancamentos').insert(row).select().single().then(r=>{if(r.error){const b=$('sv');b.textContent='Erro ao salvar';setTimeout(()=>{b.textContent='Salvar lançamento'},2500);return}S.items.push({...r.data,valor:+r.data.valor});cur=data.slice(0,7);render()})}
 function del(id){sb.from('lancamentos').delete().eq('id',id).then(r=>{if(!r.error){S.items=S.items.filter(e=>e.id!==id);render()}})}
 function cal(){
@@ -201,7 +217,7 @@ function cal(){
  <div class="sub mt">Os valores nos dias mostram o total gasto em reais. Parcelas do crédito aparecem no dia da compra de cada mês.</div>`}
 const T={dados:['Bom ver você','Resumo visual das suas finanças do mês'],lanc:['Lançamentos','Registre gastos, receitas e investimentos'],cal:['Calendário','Veja em quais dias você gastou']};
 function render(){$('ttl').textContent=T[tab][0];$('sb').textContent=T[tab][1];$('mlab').textContent=mlabel(cur);
- $('v').innerHTML=tab==='dados'?dados():tab==='lanc'?lanc():cal();if(tab==='lanc')fcat()}
+ $('v').innerHTML=tab==='dados'?dados():tab==='lanc'?lanc():cal();if(tab==='lanc'){fcat();fpg()}}
 render();
 </script>
 </body>
